@@ -37,6 +37,18 @@ The URI stays on the server. Use the optional `DAYMARK_POSTGRES_CA_FILE` if your
 
 Daymark manages sign-in through its Node API. Daymark accounts live in the Supabase PostgreSQL table `daymark.accounts`. The dashboard's Authentication → Users screen lists accounts managed by Supabase Auth. To check registered Daymark account totals from the project's SQL Editor, run `SELECT count(*) FROM daymark.accounts WHERE guest = 0;`.
 
+### Vercel
+
+Deploy the repository on Node.js 24. Vercel serves the Vite build and routes `/api/*` through the Daymark Node function. Set these server-side variables under **Project Settings → Environment Variables**, then redeploy:
+
+- `DAYMARK_POSTGRES_URL` with the private Supabase PostgreSQL connection string.
+- `DAYMARK_POSTGRES_CA_PEM` with the full contents of the Supabase CA certificate, including the BEGIN and END lines. The local certificate path is specific to your machine.
+- `RESEND_API_KEY` and `DAYMARK_EMAIL_FROM` for verification emails and password recovery. The sender must be on a verified domain.
+- `DAYMARK_ORIGIN` with your production origin, such as `https://daymark-two-delta.vercel.app`.
+- `SUPABASE_URL` and `SUPABASE_SECRET_KEY` if Daymark accounts should also appear in the Supabase Auth directory.
+
+Visit `/api/health` after deploying. It should return `{"ok":true}` once the deployed function can reach Supabase.
+
 ## Checks and shortcuts
 
 - `npm test` runs habit scheduling, streak, completion, and focus timer tests.

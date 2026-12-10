@@ -69,11 +69,13 @@ export function createPostgresStore(env, { ssl = true, maxConnections = 5 } = {}
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('Use a PostgreSQL connection string for DAYMARK_POSTGRES_URL.');
   // Configure verification explicitly so URI parameters cannot weaken TLS.
   for (const name of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation']) url.searchParams.delete(name);
+  const ca = ssl && (env.DAYMARK_POSTGRES_CA_PEM?.replaceAll('\\n', '\n') ||
+    (env.DAYMARK_POSTGRES_CA_FILE ? readFileSync(env.DAYMARK_POSTGRES_CA_FILE, 'utf8') : undefined));
   const pool = new pg.Pool({
     connectionString: url.toString(),
     ssl: ssl ? {
       rejectUnauthorized: true,
-      ...(env.DAYMARK_POSTGRES_CA_FILE && { ca: readFileSync(env.DAYMARK_POSTGRES_CA_FILE, 'utf8') }),
+      ...(ca && { ca }),
     } : false,
     max: maxConnections,
     connectionTimeoutMillis: 8000,

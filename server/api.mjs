@@ -300,7 +300,7 @@ export function createApi({ development = false, store, ...env } = {}) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    route(req, res, path).then((value) => res.end(JSON.stringify(value))).catch((error) => {
+    return route(req, res, path).then((value) => res.end(JSON.stringify(value))).catch((error) => {
       res.statusCode = error.status || 500;
       if (!error.status) console.error('Daymark API:', error.code || error.name);
       res.end(JSON.stringify({ error: error.status ? error.message : 'Daymark could not complete this request.' }));
