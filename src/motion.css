@@ -1,0 +1,125 @@
+@property --progress {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+:root {
+  --motion-fast: 150ms;
+  --motion-normal: 260ms;
+  --motion-slow: 460ms;
+  --motion-out: cubic-bezier(.18,.8,.24,1);
+  --motion-spring: cubic-bezier(.2,1.6,.42,1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dm-route-enter { animation: daymark-reveal var(--motion-normal) var(--motion-out); }
+  .dm-page-heading h1, .dm-today-heading h1 {
+    animation: daymark-heading 420ms var(--motion-out);
+  }
+  .dm-today-heading > div:last-child,
+  .dm-page-heading > :last-child:not(:first-child) { animation: daymark-reveal 360ms var(--motion-out) 45ms backwards; }
+  .dm-today-primary { animation: daymark-reveal 360ms var(--motion-out) 65ms backwards; }
+  .dm-week { animation: daymark-reveal 380ms var(--motion-out) 100ms backwards; }
+  .dm-today-habits { animation: daymark-reveal 390ms var(--motion-out) 130ms backwards; }
+  .dm-today-secondary { animation: daymark-reveal 390ms var(--motion-out) 165ms backwards; }
+  .dm-week-grid { animation: daymark-heading var(--motion-normal) var(--motion-out); }
+
+  .dm-landing-grid > :first-child { animation: daymark-reveal 570ms var(--motion-out); }
+  .dm-landing-preview { animation: daymark-preview 740ms var(--motion-out) 70ms backwards; }
+  .dm-landing-features > *,
+  .dm-book-shelf > :nth-child(-n+8),
+  .dm-directory > :nth-child(-n+8),
+  .dm-split-metrics > * {
+    animation: daymark-reveal 355ms var(--motion-out) var(--stagger,0ms) backwards;
+  }
+  :is(.dm-book-shelf,.dm-directory,.dm-split-metrics,.dm-landing-features) > :nth-child(2) { --stagger: 35ms; }
+  :is(.dm-book-shelf,.dm-directory,.dm-split-metrics,.dm-landing-features) > :nth-child(3) { --stagger: 70ms; }
+  :is(.dm-book-shelf,.dm-directory) > :nth-child(4) { --stagger: 100ms; }
+  :is(.dm-book-shelf,.dm-directory) > :nth-child(5) { --stagger: 125ms; }
+  :is(.dm-book-shelf,.dm-directory) > :nth-child(n+6) { --stagger: 150ms; }
+
+  .dm-button, .dm-icon, .dm-segments button,
+  .dm-week-grid button, .dm-calendar-cell, .dm-example-habit {
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease, box-shadow var(--motion-normal) ease,
+      transform var(--motion-fast) var(--motion-out);
+  }
+  :is(.dm-button,.dm-icon,.dm-segments button,.dm-week-grid button,.dm-calendar-cell,.dm-example-habit):active:not(:disabled) {
+    transform: scale(.96);
+  }
+  .dm-button > svg, .dm-icon > svg, .dm-directory-links svg, .dm-brand svg,
+  .dm-nav-group a > svg, .dm-mobile-nav a > svg {
+    transition: transform var(--motion-normal) var(--motion-spring), background-color var(--motion-fast) ease;
+  }
+  .dm-nav-group a.active::before { animation: daymark-nav-marker 225ms var(--motion-out); }
+  .dm-mobile-nav a.active svg { animation: daymark-pop 340ms var(--motion-spring); }
+  .dm-field, .dm-search { transition: border-color var(--motion-fast), box-shadow var(--motion-normal); }
+  .dm-search:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .dm-segments button[aria-pressed="true"] { animation: daymark-select var(--motion-normal) var(--motion-out); }
+  .dm-directory-item > .dm-icon[aria-pressed="true"] svg { animation: daymark-pop 330ms var(--motion-spring); }
+
+  .dm-ring, .dm-focus-clock { transition: --progress var(--motion-slow) var(--motion-out); }
+  .dm-focus-clock { transition-timing-function: linear; transition-duration: 950ms; }
+  .dm-ring .dm-value-change, .dm-habit-stepper .dm-value-change { display: inline-block; animation: daymark-value 250ms var(--motion-out); }
+  .dm-progress-panel { transition: background-color var(--motion-slow) ease; isolation: isolate; }
+  .dm-progress-panel[data-complete="true"] { background-color: var(--success-bg); }
+  .dm-progress-panel[data-complete="true"] .dm-ring { animation: daymark-pop 440ms var(--motion-spring); }
+  .dm-focus-clock[data-finished="true"] { animation: daymark-pop 470ms var(--motion-spring); }
+  .dm-check[aria-pressed="true"] { animation: daymark-pop 310ms var(--motion-spring); }
+  .dm-check[aria-pressed="true"] svg { animation: daymark-draw 330ms var(--motion-out) both; }
+  .dm-check[aria-pressed="true"]::after {
+    content: ""; position: absolute; inset: -2px; border: 1px solid var(--success); border-radius: 50%;
+    pointer-events: none; animation: daymark-ripple 420ms var(--motion-out) both;
+  }
+  .dm-habit-row[data-complete="true"] .dm-habit-line {
+    animation: daymark-highlight 560ms var(--motion-out);
+  }
+  .dm-inline-reveal, .dm-analytics-block details[open] table {
+    animation: daymark-reveal var(--motion-normal) var(--motion-out);
+  }
+  .dm-chart-reveal { animation: daymark-chart 450ms var(--motion-out); }
+  .dm-cover { transition: transform 330ms var(--motion-out), box-shadow 330ms var(--motion-out); }
+  .dm-shelf-item:focus-visible .dm-cover { transform: translateY(-3px); }
+  .dm-directory-item .dm-catalog-icon { transition: transform 330ms var(--motion-spring); }
+  .dm-command[open] { animation: daymark-command var(--motion-normal) var(--motion-out); }
+  .dm-drawer[open] { animation: daymark-drawer 340ms var(--motion-out); }
+  .dm-drawer[open]::backdrop, .dm-command[open]::backdrop {
+    animation: daymark-backdrop var(--motion-normal) ease-out;
+  }
+  .dm-toast { animation: daymark-toast 350ms var(--motion-out) both; }
+  .dm-command-result { transition: background-color 120ms ease; }
+  .dm-journal-focus { animation: daymark-command var(--motion-normal) var(--motion-out); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
+  .dm-drawer[open] { animation-name: daymark-sheet; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .dm-brand:hover svg { transform: rotate(-12deg) scale(1.08); }
+  .dm-button:hover > svg:last-child, .dm-directory-links a:hover svg { transform: translateX(3px); }
+  .dm-nav-group a:hover:not(.active) > svg { transform: translateX(2px); }
+  .dm-button.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 18px color-mix(in srgb,var(--dm-fill) 22%,transparent); }
+  .dm-shelf-item:hover .dm-cover { transform: translateY(-6px) rotate(-1deg); box-shadow: var(--shadow-float); }
+  .dm-directory-item:focus-within .dm-catalog-icon, .dm-directory-item:hover .dm-catalog-icon {
+    transform: translateY(-3px) rotate(-5deg);
+  }
+}
+
+@keyframes daymark-reveal { from { transform: translateY(9px); opacity: .45; } }
+@keyframes daymark-heading { from { transform: translateY(5px); opacity: .55; } }
+@keyframes daymark-preview { from { transform: translateY(22px) scale(.98); opacity: .15; } }
+@keyframes daymark-value { from { transform: translateY(4px); opacity: .4; } }
+@keyframes daymark-nav-marker { from { transform: scaleY(.3); opacity: .4; } }
+@keyframes daymark-select { 0% { box-shadow: inset 0 0 0 1px var(--accent-primary); } }
+@keyframes daymark-pop { 0% { transform: scale(.91); } 55% { transform: scale(1.08); } }
+@keyframes daymark-draw { from { stroke-dasharray: 24; stroke-dashoffset: 24; } to { stroke-dasharray: 24; stroke-dashoffset: 0; } }
+@keyframes daymark-ripple { from { opacity: .65; transform: scale(.85); } to { opacity: 0; transform: scale(1.75); } }
+@keyframes daymark-highlight { from { background-color: var(--success-bg); } }
+@keyframes daymark-chart { from { opacity: .3; clip-path: inset(0 22% 0 0); } to { clip-path: inset(0); } }
+@keyframes daymark-command { from { opacity: .4; transform: translateY(-8px) scale(.975); } }
+@keyframes daymark-drawer { from { opacity: .55; transform: translateX(28px); } }
+@keyframes daymark-sheet { from { opacity: .65; transform: translateY(30px); } }
+@keyframes daymark-backdrop { from { opacity: 0; } }
+@keyframes daymark-toast { from { opacity: 0; transform: translateY(12px) scale(.97); } }
