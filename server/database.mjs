@@ -2,10 +2,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import pg from 'pg';
-
-const sqliteMigration = new URL('./migrations/001_workspace.sql', import.meta.url);
-const postgresMigration = new URL('./migrations/002_postgres_workspace.sql', import.meta.url);
-const signupMigration = readFileSync(new URL('./migrations/003_signup_codes.sql', import.meta.url), 'utf8');
+import sqliteMigration from './migrations/001_workspace.mjs';
+import postgresMigration from './migrations/002_postgres_workspace.mjs';
+import signupMigration from './migrations/003_signup_codes.mjs';
 
 export function openSqlite(file, { readOnly = false } = {}) {
   if (file !== ':memory:' && !readOnly) mkdirSync(dirname(file), { recursive: true });
@@ -15,7 +14,7 @@ export function openSqlite(file, { readOnly = false } = {}) {
   database.exec('BEGIN IMMEDIATE');
   try {
     if (!database.prepare('SELECT version FROM migrations WHERE version=1').get()) {
-      database.exec(readFileSync(sqliteMigration, 'utf8'));
+      database.exec(sqliteMigration);
       database.exec('INSERT INTO migrations VALUES (1)');
     }
     if (!database.prepare('SELECT version FROM migrations WHERE version=2').get()) {
@@ -109,7 +108,7 @@ export function createPostgresStore(env, { ssl = true, maxConnections = 5 } = {}
           CREATE TABLE IF NOT EXISTS daymark.migrations (version integer PRIMARY KEY)`);
         const { rowCount } = await query('SELECT version FROM daymark.migrations WHERE version=1');
         if (!rowCount) {
-          await query(readFileSync(postgresMigration, 'utf8'));
+          await query(postgresMigration);
           await query('INSERT INTO daymark.migrations VALUES (1)');
         }
         if (!(await query('SELECT version FROM daymark.migrations WHERE version=2')).rowCount) {

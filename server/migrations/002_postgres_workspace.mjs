@@ -1,4 +1,4 @@
--- The Daymark Node API owns this private schema. Keep it out of Supabase's exposed schemas.
+export default `-- The Daymark Node API owns this private schema. Keep it out of Supabase's exposed schemas.
 CREATE TABLE daymark.accounts (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE,
@@ -37,3 +37,4 @@ ALTER TABLE daymark.accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daymark.sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daymark.recovery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daymark.workspace_data ENABLE ROW LEVEL SECURITY;
+`;

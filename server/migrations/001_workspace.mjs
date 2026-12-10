@@ -1,4 +1,4 @@
-CREATE TABLE accounts (
+export default `CREATE TABLE accounts (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE,
   display_name TEXT NOT NULL,
@@ -25,3 +25,4 @@ CREATE TABLE workspace_data (
   PRIMARY KEY(account_id, resource)
 );
 CREATE INDEX sessions_by_account ON sessions(account_id);
+`;

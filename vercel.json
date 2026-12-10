@@ -2,13 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "outputDirectory": "dist",
-  "functions": {
-    "api/**/*.js": {
-      "includeFiles": "server/migrations/*.sql"
-    }
-  },
   "routes": [
     { "handle": "filesystem" },
+    { "src": "/api/(.+)", "dest": "/api/[...path]" },
     { "src": "/(?!api(?:/|$)).*", "dest": "/index.html" }
   ]
 }
