@@ -5,6 +5,7 @@ import pg from 'pg';
 
 const sqliteMigration = new URL('./migrations/001_workspace.sql', import.meta.url);
 const postgresMigration = new URL('./migrations/002_postgres_workspace.sql', import.meta.url);
+const signupMigration = readFileSync(new URL('./migrations/003_signup_codes.sql', import.meta.url), 'utf8');
 
 export function openSqlite(file, { readOnly = false } = {}) {
   if (file !== ':memory:' && !readOnly) mkdirSync(dirname(file), { recursive: true });
@@ -16,6 +17,10 @@ export function openSqlite(file, { readOnly = false } = {}) {
     if (!database.prepare('SELECT version FROM migrations WHERE version=1').get()) {
       database.exec(readFileSync(sqliteMigration, 'utf8'));
       database.exec('INSERT INTO migrations VALUES (1)');
+    }
+    if (!database.prepare('SELECT version FROM migrations WHERE version=2').get()) {
+      database.exec(signupMigration.replaceAll('daymark.', 'main.'));
+      database.exec('INSERT INTO migrations VALUES (2)');
     }
     database.exec('COMMIT');
   } catch (error) {
@@ -104,6 +109,11 @@ export function createPostgresStore(env, { ssl = true, maxConnections = 5 } = {}
         if (!rowCount) {
           await query(readFileSync(postgresMigration, 'utf8'));
           await query('INSERT INTO daymark.migrations VALUES (1)');
+        }
+        if (!(await query('SELECT version FROM daymark.migrations WHERE version=2')).rowCount) {
+          await query(signupMigration);
+          await query('ALTER TABLE daymark.signup_codes ENABLE ROW LEVEL SECURITY');
+          await query('INSERT INTO daymark.migrations VALUES (2)');
         }
       }).catch((error) => {
         ready = undefined;

@@ -40,6 +40,13 @@ function AuthPage({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState('');
+  const [code, setCode] = useState('');
+  const sendCode = async () => {
+    const result = await auth.requestSignupCode(email);
+    setChallenge(result.challenge);
+    setCode('');
+  };
   const isReset = mode === 'forgot' && Boolean(token);
   const transferGuest = mode === 'register' && auth.user?.isGuest === true && location.state?.transferGuest === true;
   const title = mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your account' : isReset ? 'Choose a new password' : 'Reset your password';
@@ -55,7 +62,10 @@ function AuthPage({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     event.preventDefault();
     void perform(async () => {
       if (mode === 'login') await auth.login(email, password, remember);
-      if (mode === 'register') await auth.register(email, password, name, transferGuest);
+      if (mode === 'register') {
+        if (!challenge) { await sendCode(); return; }
+        await auth.register(email, password, name, challenge, code, transferGuest);
+      }
       if (mode === 'forgot') {
         if (token) {
           await auth.finishReset(token, password);
@@ -87,10 +97,18 @@ function AuthPage({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
       {error && <p role="alert" className="dm-error mt-5">{error}</p>}
       {!message && <form className="space-y-4 mt-8 text-sm" onSubmit={submit}>
         {mode === 'register' && <label className="block">Full name<input className="dm-field w-full mt-2" autoComplete="name" maxLength={80} required value={name} onChange={(e) => setName(e.target.value)} /></label>}
-        {!isReset && <label className="block">Email<input className="dm-field w-full mt-2" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(e) => setEmail(e.target.value)} /></label>}
+        {!isReset && <label className="block">Email<input className="dm-field w-full mt-2" type="email" autoComplete="email" maxLength={254} required readOnly={Boolean(challenge)} value={email} onChange={(e) => setEmail(e.target.value)} /></label>}
         {(mode !== 'forgot' || isReset) && <PasswordField value={password} onChange={setPassword} fresh={mode !== 'login'} />}
         {mode === 'login' && <div className="flex justify-between gap-3 flex-wrap"><label className="flex items-center gap-2"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me</label><Link className="dm-link" to="/reset-password">Forgot password?</Link></div>}
-        <button className="dm-button primary w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : isReset ? 'Update password' : 'Send reset link'} <ArrowRight size={16} /></button>
+        {challenge && <>
+          <p role="status" className="dm-muted">Enter the six-digit code sent to your email. It expires in 10 minutes.</p>
+          <label className="block">Verification code<input key={challenge} autoFocus className="dm-field w-full mt-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} /></label>
+          <div className="flex flex-wrap gap-4">
+            <button type="button" className="dm-link" disabled={busy} onClick={() => void perform(sendCode)}>Resend code</button>
+            <button type="button" className="dm-link" disabled={busy} onClick={() => { setChallenge(''); setCode(''); setError(''); }}>Change email</button>
+          </div>
+        </>}
+        <button className="dm-button primary w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? (challenge ? 'Verify and create account' : 'Send verification code') : isReset ? 'Update password' : 'Send reset link'} <ArrowRight size={16} /></button>
       </form>}
       {mode === 'login' && <button className="dm-button w-full mt-3" disabled={busy || auth.loading} onClick={() => void perform(async () => { await auth.loginAsDemo(); navigate(destination, { replace: true }); })}>Continue as guest</button>}
       <p className="text-sm dm-muted mt-6">{mode === 'login' ? 'New to Daymark? ' : ''}<Link className="dm-link" to={mode === 'login' ? '/register' : '/login'} state={location.state}>{mode === 'login' ? 'Create an account' : 'Back to sign in'}</Link></p>

@@ -42,8 +42,9 @@ function useSessionState() {
     applySession(await api<Session>(endpoint, 'POST', body));
   };
   const login = (email: string, password: string, remember: boolean) => authenticate('/auth/login', { email, password, remember });
-  const register = (email: string, password: string, name: string, transferGuest = false) =>
-    authenticate('/auth/signup', { email, password, name, remember: true, transferGuest });
+  const requestSignupCode = (email: string) => api<{ challenge: string }>('/auth/signup/code', 'POST', { email });
+  const register = (email: string, password: string, name: string, challenge: string, code: string, transferGuest = false) =>
+    authenticate('/auth/signup', { email, password, name, challenge, code, remember: true, transferGuest });
   const loginAsDemo = async (_role?: 'user' | 'admin') => {
     if (user) return;
     const session = await api<Session>('/auth/guest', 'POST');
@@ -119,7 +120,7 @@ function useSessionState() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return {
-    user, settings, loading, error, reload, saveState, workspace, login, register, loginAsDemo, logout,
+    user, settings, loading, error, reload, saveState, workspace, login, register, requestSignupCode, loginAsDemo, logout,
     resetPassword, finishReset, updateProfile, changePassword, deleteAccount, updateSettings, exportUserData,
     isAuthenticated: Boolean(user), isAdmin: user?.role === 'admin',
   };

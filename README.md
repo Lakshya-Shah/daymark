@@ -22,7 +22,7 @@ React and Vite serve the UI. The same origin also serves the Node API. By defaul
 - `npm start` serves the build and API with secure cookies. Deploy behind HTTPS and set `DAYMARK_ORIGIN` to the public origin.
 - See `.env.example` for the database path, email, and server configuration.
 
-In dev and preview, reset requests write a private server-side link to `data/recovery-mail.jsonl` unless Resend is configured. To deliver recovery emails in production, set `RESEND_API_KEY`, `DAYMARK_EMAIL_FROM` (a verified sender), and `DAYMARK_ORIGIN`. The browser never receives the reset token as an API response.
+New accounts require a six-digit email verification code before signup completes. Codes expire after 10 minutes and are single-use. Existing accounts can sign in as before. In dev and preview, verification codes and password reset links go to the private `data/recovery-mail.jsonl` outbox unless Resend is configured. For inbox delivery, set `RESEND_API_KEY` and `DAYMARK_EMAIL_FROM` (from a verified domain). Set `DAYMARK_ORIGIN` for production password reset links.
 
 Browser reminders require notification permission and run while Daymark is open. The library links to selected public domain and open access editions. App downloads open official release or installer pages so you can choose the right package for your device.
 

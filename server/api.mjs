@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -84,20 +84,23 @@ export function createApi({ development = false, store, ...env } = {}) {
     cookie(res, session.raw, session.maxAge);
     return session.workspace;
   }
-  async function sendRecovery(email, link) {
+  async function sendMail(email, subject, text, message) {
     if (env.RESEND_API_KEY && env.DAYMARK_EMAIL_FROM) {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: env.DAYMARK_EMAIL_FROM, to: [email], subject: 'Reset your Daymark password', text: `This link expires in 30 minutes.\n${link}\n\nIf you didn’t request a reset, ignore this email.` }),
+        body: JSON.stringify({ from: env.DAYMARK_EMAIL_FROM, to: [email], subject, text }),
       });
-      if (!response.ok) throw fail(503, 'Recovery email could not be sent. Try again later.');
+      if (!response.ok) throw fail(503, 'Email could not be sent. Try again later.');
       return;
     }
+    if (!development) throw fail(503, 'Email delivery is currently unavailable.');
     const outbox = resolve(env.DAYMARK_DEV_OUTBOX || 'data/recovery-mail.jsonl');
     await mkdir(dirname(outbox), { recursive: true });
-    await appendFile(outbox, JSON.stringify({ email, link, sentAt: new Date().toISOString() }) + '\n', { mode: 0o600 });
+    await appendFile(outbox, JSON.stringify({ email, ...message, sentAt: new Date().toISOString() }) + '\n', { mode: 0o600 });
   }
+  const sendRecovery = (email, link) => sendMail(email, 'Reset your Daymark password',
+    `This link expires in 30 minutes.\n${link}\n\nIf you didn’t request a reset, ignore this email.`, { link });
 
   async function route(req, res, path) {
     const method = req.method;
@@ -128,18 +131,50 @@ export function createApi({ development = false, store, ...env } = {}) {
       cookie(res, '', 0);
       return {};
     }
+    if (path === '/api/auth/signup/code' && method === 'POST') {
+      rateLimit(req, 'signup-code', 6);
+      const body = await readJson(req);
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (email.length > 254 || !emailPattern.test(email)) throw fail(400, 'Enter a valid email address.');
+      const challenge = token();
+      const code = String(randomInt(1_000_000)).padStart(6, '0');
+      const now = Date.now();
+      await query('DELETE FROM daymark.signup_codes WHERE expires<=?', [now]);
+      const { rowCount } = await query(`INSERT INTO daymark.signup_codes(token_hash,email,code_hash,expires) VALUES (?,?,?,?)
+        ON CONFLICT(email) DO UPDATE SET token_hash=excluded.token_hash,code_hash=excluded.code_hash,expires=excluded.expires,attempts=0
+        WHERE daymark.signup_codes.expires<=?`, [digest(challenge), email, digest(challenge + code), now + 600_000, now + 540_000]);
+      if (!rowCount) throw fail(429, 'Wait one minute before requesting another code.');
+      try {
+        await sendMail(email, 'Your Daymark verification code',
+          `Your verification code is ${code}. It expires in 10 minutes.\n\nIf you didn’t request this code, ignore this email.`, { code });
+      } catch (error) {
+        await query('DELETE FROM daymark.signup_codes WHERE token_hash=?', [digest(challenge)]);
+        throw error;
+      }
+      return { challenge };
+    }
     if (path === '/api/auth/signup' && method === 'POST') {
       rateLimit(req, 'signup', 10);
       const body = await readJson(req);
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       if (!emailPattern.test(email) || email.length > 254 || !name || name.length > 80 || !validPassword(body.password)) throw fail(400, 'Enter a name, a valid email, and a password with 10–128 characters.');
-      const password = await hashPassword(body.password);
       const transferGuest = body.transferGuest === true;
       if (transferGuest && !row?.guest) throw fail(409, 'Return to your guest workspace to keep its data.');
+      if (typeof body.challenge !== 'string' || !/^[\w-]{43}$/.test(body.challenge) || typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) {
+        throw fail(400, 'Enter the six-digit verification code.');
+      }
+      const challengeHash = digest(body.challenge);
+      const codeHash = digest(body.challenge + body.code);
+      const attempt = await first(query, `UPDATE daymark.signup_codes SET attempts=attempts+1
+        WHERE token_hash=? AND email=? AND expires>? AND attempts<5 RETURNING code_hash`, [challengeHash, email, Date.now()]);
+      if (attempt?.code_hash !== codeHash) throw fail(400, 'The code is incorrect or expired. Request a new code if needed.');
+      const password = await hashPassword(body.password);
       const account = { id: transferGuest ? row.id : randomUUID(), email, display_name: name, password, role: 'user', guest: 0, created_at: transferGuest ? row.created_at : new Date().toISOString() };
       try {
         return await startSession(res, async (run) => {
+          const consumed = await run('DELETE FROM daymark.signup_codes WHERE token_hash=? AND email=? AND code_hash=? AND expires>?', [challengeHash, email, codeHash, Date.now()]);
+          if (!consumed.rowCount) throw fail(400, 'This code expired or was already used.');
           if (transferGuest) {
             const changed = await run('UPDATE daymark.accounts SET email=?,display_name=?,password=?,guest=0 WHERE id=? AND guest=1', [email, name, password, row.id]);
             if (!changed.rowCount) throw fail(409, 'Your guest workspace changed. Reload and try again.');
@@ -147,7 +182,7 @@ export function createApi({ development = false, store, ...env } = {}) {
             await run('INSERT INTO daymark.accounts VALUES (?,?,?,?,?,?,?)', Object.values(account));
           }
           const session = await newSession(run, account, body.remember === true, hash);
-          if (ensureIdentity) await ensureIdentity(run, account);
+          if (ensureIdentity) await ensureIdentity(run, account, { verifiedEmail: true });
           return session;
         });
       } catch (error) {

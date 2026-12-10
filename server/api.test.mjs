@@ -54,10 +54,19 @@ test('Daymark account and workspace flows', async (t) => {
   const alice = client(origin);
   const bob = client(origin);
   const credentials = { name: 'Alice', email: 'alice@example.test', password: 'Sample-only!42', remember: true };
+  async function verified(client, details) {
+    const response = await client('/auth/signup/code', 'POST', { email: details.email });
+    assert.equal(response.status, 200);
+    assert.equal(response.json.code, undefined);
+    const mail = (await readFile(outbox, 'utf8')).trim().split('\n').map(JSON.parse).at(-1);
+    assert.equal(mail.email, details.email);
+    return { ...details, challenge: response.json.challenge, code: mail.code };
+  }
   await t.test('protects private routes and validates sign-up', async () => {
     assert.equal((await alice('/session')).json.user, null);
     assert.equal((await alice('/workspace/notes', 'PUT', { value: [], revision: 0 })).status, 401);
     assert.equal((await alice('/auth/signup', 'POST', { ...credentials, password: 'short' })).status, 400);
+    assert.equal((await alice('/auth/signup', 'POST', credentials)).status, 400);
   });
   let guestId;
   await t.test('persists guest data and transfers it to the new account', async () => {
@@ -66,11 +75,14 @@ test('Daymark account and workspace flows', async (t) => {
     assert.ok(guest.json.user.isGuest);
     assert.match(guest.header, /HttpOnly; SameSite=Lax; Max-Age=/);
     assert.equal((await alice('/workspace/notes', 'PUT', { value: [{ title: 'Private note' }], revision: 0 })).json.revision, 1);
-    const signup = await alice('/auth/signup', 'POST', { ...credentials, transferGuest: true });
+    const proof = await verified(alice, { ...credentials, transferGuest: true });
+    assert.equal((await alice('/auth/signup', 'POST', { ...proof, code: proof.code === '000000' ? '000001' : '000000' })).status, 400);
+    assert.equal((await alice('/auth/signup', 'POST', { ...proof, email: 'other@example.test' })).status, 400);
+    const signup = await alice('/auth/signup', 'POST', proof);
     assert.equal(signup.json.user.isGuest, false);
     assert.equal(signup.json.user.id, guestId);
     assert.equal(signup.json.resources.notes.value[0].title, 'Private note');
-    assert.equal((await bob('/auth/signup', 'POST', credentials)).status, 409);
+    assert.equal((await bob('/auth/signup', 'POST', { ...proof, transferGuest: false })).status, 400);
   });
   await t.test('starts fresh even when signup begins in a guest workspace', async () => {
     const visitor = client(origin);
@@ -78,14 +90,14 @@ test('Daymark account and workspace flows', async (t) => {
     for (const resource of ['habits', 'logs', 'notes', 'journal']) {
       assert.equal((await visitor('/workspace/' + resource, 'PUT', { value: [{ sample: true }], revision: 0 })).status, 200);
     }
-    const signup = await visitor('/auth/signup', 'POST', { ...credentials, email: 'fresh@example.test' });
+    const signup = await visitor('/auth/signup', 'POST', await verified(visitor, { ...credentials, email: 'fresh@example.test' }));
     assert.equal(signup.status, 200);
     assert.notEqual(signup.json.user.id, guest.json.user.id);
     assert.deepEqual(signup.json.resources, {});
     assert.deepEqual((await visitor('/session')).json.resources, {});
   });
   await t.test('isolates accounts and prevents stale writes', async () => {
-    const signup = await bob('/auth/signup', 'POST', { ...credentials, email: 'bob@example.test', remember: false });
+    const signup = await bob('/auth/signup', 'POST', await verified(bob, { ...credentials, email: 'bob@example.test', remember: false }));
     assert.equal(signup.status, 200);
     assert.doesNotMatch(signup.header, /Max-Age/);
     assert.equal(signup.json.resources.notes, undefined);
@@ -101,7 +113,7 @@ test('Daymark account and workspace flows', async (t) => {
     assert.equal((await otherSession('/auth/login', 'POST', { ...credentials, password: 'Wrong-pass!42' })).status, 401);
     assert.equal((await otherSession('/auth/login', 'POST', credentials)).status, 200);
     assert.equal((await alice('/auth/forgot', 'POST', { email: credentials.email })).json.development, true);
-    const message = JSON.parse((await readFile(outbox, 'utf8')).trim());
+    const message = JSON.parse((await readFile(outbox, 'utf8')).trim().split('\n').at(-1));
     const token = new URLSearchParams(new URL(message.link).hash.slice(1)).get('token');
     const password = 'Updated-Only-42';
     assert.equal((await alice('/auth/reset', 'POST', { token, password })).status, 200);
